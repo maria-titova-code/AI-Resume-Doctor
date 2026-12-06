@@ -244,8 +244,8 @@ async def webhook(req: Request):
     chat = m.get('chat', {})
     cid = str(chat.get('id', ''))
 
-    if chat.get('type') != 'private' or cid not in chats:
-        return {'ok': True}
+    if chat.get('type') != 'private':
+    return {'ok': True}
 
     text = m.get('text', '')
     parts = text.strip().split(maxsplit=1)
@@ -258,6 +258,16 @@ async def webhook(req: Request):
     arg = parts[1].strip() if len(parts) > 1 else ''
 
     if command == '/start' and arg:
+        if cid not in chats:
+            sendtg(
+                cid,
+                "Привязка аккаунта пока доступна "
+                "участникам тестирования. "
+                "Вы можете пользоваться командами "
+                "/demo, /check и /site без регистрации."
+            )
+            return {'ok': True}
+
         token = arg
 
         s = next((
