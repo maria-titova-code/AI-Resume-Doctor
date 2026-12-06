@@ -245,7 +245,7 @@ async def webhook(req: Request):
     cid = str(chat.get('id', ''))
 
     if chat.get('type') != 'private':
-    return {'ok': True}
+        return {'ok': True}
 
     text = m.get('text', '')
     parts = text.strip().split(maxsplit=1)
