@@ -84,23 +84,248 @@ def telegram_verify(req:Request):
     k,s=session(req)
     if not s.get('confirmed'):return {'channel':None}
     s.update(channel='telegram',destination=s.pop('confirmed'));return {'channel':'telegram'}
+
+BOT_HELP = (
+    "Здравствуйте! Я AI Resume Doctor.\n\n"
+    "Помогу подготовить резюме под конкретную вакансию, "
+    "найти недостающие навыки и улучшить ваши шансы "
+    "на успешный отклик.\n\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "ВОЗМОЖНОСТИ СЕРВИСА\n\n"
+    "• /demo — пример анализа резюме\n"
+    "• /check — проверка вашего резюме\n"
+    "• /site — переход на сайт\n"
+    "• /help — список команд\n\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "Для начала рекомендую посмотреть /demo.\n\n"
+    "Используйте обезличенный текст без имени, "
+    "телефона и электронной почты."
+)
+
+BOT_CHECK = (
+    "Давайте проверим ваше резюме!\n\n"
+    "Отправьте команду /check, текст резюме "
+    "и требования вакансии, разделив их символами ||.\n\n"
+    "ПРИМЕР\n\n"
+    "/check Знаю Python и SQL, выполнял учебные "
+    "проекты по анализу данных || "
+    "Требуется аналитик со знанием Python, SQL, Excel\n\n"
+    "Я сравню тексты и подготовлю подробный отчёт.\n\n"
+    "Пожалуйста, не отправляйте персональные данные."
+)
+
+BOT_DEMO = (
+    "AI RESUME DOCTOR\n"
+    "Демонстрационный отчёт\n"
+    "━━━━━━━━━━━━━━━━━━━━\n\n"
+    "Вакансия: стажёр-аналитик\n"
+    "Требования: Python, SQL, Excel\n"
+    "Навыки кандидата: Python, SQL\n\n"
+    "СОВПАДЕНИЕ НАВЫКОВ\n"
+    "███████░░░ 67%\n\n"
+    "Найденные навыки:\n"
+    "✓ Python\n"
+    "✓ SQL\n\n"
+    "Не найдены в резюме:\n"
+    "• Excel\n\n"
+    "ПЕРСОНАЛЬНАЯ РЕКОМЕНДАЦИЯ\n\n"
+    "Если у вас есть опыт работы с Excel, "
+    "добавьте его описание и конкретные примеры "
+    "выполненных задач.\n\n"
+    "Не добавляйте вымышленные навыки.\n\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "Это базовая текстовая оценка, "
+    "а не гарантия трудоустройства.\n\n"
+    "/check — проверить своё резюме\n"
+    "/site — открыть сайт"
+)
+
+
+def bot_report(a, b):
+    skills = [
+        'python', 'sql', 'excel', 'pandas',
+        'java', 'javascript', 'react',
+        'docker', 'git', 'linux', 'c++',
+        'postgresql', 'figma', 'crm',
+        'html', 'css'
+    ]
+
+    labels = dict(zip(skills, [
+        'Python', 'SQL', 'Excel', 'pandas',
+        'Java', 'JavaScript', 'React',
+        'Docker', 'Git', 'Linux', 'C++',
+        'PostgreSQL', 'Figma', 'CRM',
+        'HTML', 'CSS'
+    ]))
+
+    def has(t, x):
+        return bool(re.search(
+            r'(?<!\w)' + re.escape(x) + r'(?!\w)',
+            t,
+            re.I
+        ))
+
+    wanted = [x for x in skills if has(b, x)]
+
+    if not wanted:
+        return (
+            "Не удалось распознать знакомые навыки "
+            "в тексте вакансии.\n\n"
+            "Это не означает, что ваше резюме плохое. "
+            "Текущая версия сервиса распознаёт "
+            "ограниченный набор навыков.\n\n"
+            "Попробуйте добавить более конкретные "
+            "требования работодателя.\n\n"
+            "/check — повторить проверку"
+        )
+
+    found = [x for x in wanted if has(a, x)]
+    missing = [x for x in wanted if x not in found]
+
+    score = round(len(found) / len(wanted) * 100)
+
+    filled = round(score / 10)
+    bar = "█" * filled + "░" * (10 - filled)
+
+    found_text = "\n".join(
+        "✓ " + labels[x] for x in found
+    ) or "Совпадений пока нет."
+
+    missing_text = "\n".join(
+        "• " + labels[x] for x in missing
+    ) or "Все распознанные навыки найдены."
+
+    if missing:
+        advice = (
+            "Обратите внимание на навыки, которых "
+            "нет в тексте резюме. Если у вас есть "
+            "соответствующий опыт, опишите его "
+            "конкретными примерами. "
+            "Не выдумывайте достижения."
+        )
+    else:
+        advice = (
+            "Все распознанные требования найдены "
+            "в вашем резюме. Рекомендую дополнительно "
+            "проверить описание проектов, достижений "
+            "и практического опыта."
+        )
+
+    return (
+        "AI RESUME DOCTOR\n"
+        "Результаты анализа резюме\n"
+        "━━━━━━━━━━━━━━━━━━━━\n\n"
+        f"СОВПАДЕНИЕ НАВЫКОВ\n"
+        f"{bar} {score}%\n\n"
+        f"Найдено: {len(found)} из {len(wanted)}\n\n"
+        f"СИЛЬНЫЕ СТОРОНЫ\n{found_text}\n\n"
+        f"НЕ НАЙДЕНО В ТЕКСТЕ\n{missing_text}\n\n"
+        f"РЕКОМЕНДАЦИИ\n\n{advice}\n\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        "Результат основан на сравнении ключевых "
+        "слов и не гарантирует прохождение отбора.\n\n"
+        "/check — новая проверка\n"
+        "/site — перейти на сайт"
+    )
+
+
 @app.post('/api/telegram/webhook')
-async def webhook(req:Request):
-    if not tg_ok or not hmac.compare_digest(req.headers.get('X-Telegram-Bot-Api-Secret-Token',''),secret):fail(403,'Forbidden')
-    data=await req.json();m=data.get('message',{});chat=m.get('chat',{});cid=str(chat.get('id',''));text=m.get('text','')
-    if chat.get('type')!='private' or cid not in chats:return {'ok':True}
-    if text.startswith('/start '):
-        token=text.split(maxsplit=1)[1];s=next((s for s in list(sessions.values()) if s.get('tg_token')==token and s.get('tg_exp',0)>time.monotonic() and s['expires']>time.monotonic()),None)
-        if s:s['confirmed']=cid;s.pop('tg_token',None)
-        sendtg(cid,'Подтверждено. Вернитесь на сайт.' if s else 'Ссылка истекла. Создайте новую.')
-    elif text.startswith('/check '):
-        parts=text[7:].split('||',1)
-        if len(parts)!=2:sendtg(cid,'Формат: /check обезличенное резюме || требования вакансии')
+async def webhook(req: Request):
+    if not tg_ok or not hmac.compare_digest(
+        req.headers.get(
+            'X-Telegram-Bot-Api-Secret-Token', ''
+        ),
+        secret
+    ):
+        fail(403, 'Forbidden')
+
+    data = await req.json()
+    m = data.get('message', {})
+    chat = m.get('chat', {})
+    cid = str(chat.get('id', ''))
+
+    if chat.get('type') != 'private' or cid not in chats:
+        return {'ok': True}
+
+    text = m.get('text', '')
+    parts = text.strip().split(maxsplit=1)
+
+    command = (
+        parts[0].lower().split('@', 1)[0]
+        if parts else ''
+    )
+
+    arg = parts[1].strip() if len(parts) > 1 else ''
+
+    if command == '/start' and arg:
+        token = arg
+
+        s = next((
+            s for s in list(sessions.values())
+            if s.get('tg_token') == token
+            and s.get('tg_exp', 0) > time.monotonic()
+            and s['expires'] > time.monotonic()
+        ), None)
+
+        if s:
+            s['confirmed'] = cid
+            s.pop('tg_token', None)
+
+            sendtg(
+                cid,
+                "Telegram успешно подтверждён!\n\n"
+                "Теперь вы можете вернуться на сайт "
+                "и получать результаты проверки "
+                "прямо в этом чате.\n\n"
+                f"{url}"
+            )
         else:
-            a,b=parts;skills=['python','sql','excel','pandas','java','javascript','react','docker','git','linux','c++','postgresql','figma','crm','html','css'];has=lambda t,x:bool(re.search(r'(?<!\w)'+re.escape(x)+r'(?!\w)',t,re.I));wanted=[x for x in skills if has(b,x)];found=[x for x in wanted if has(a,x)];sendtg(cid,('Совпадение: '+str(round(len(found)/len(wanted)*100))+'%\nНайдено: '+', '.join(found)+'\nНе найдено: '+', '.join(x for x in wanted if x not in found) if wanted else 'Нет известных алгоритму навыков.')+'\nТекстовая оценка, не прогноз найма.')
-    elif text.startswith('/demo'):sendtg(cid,'Пример: Python и SQL найдены; Excel не указан. Добавляйте только реальные навыки.')
-    else:sendtg(cid,'AI Resume Doctor. /demo — пример. /check обезличенное резюме || требования вакансии — базовая проверка. Не отправляйте личные данные.')
-    return {'ok':True}
+            sendtg(
+                cid,
+                "Срок действия ссылки истёк.\n\n"
+                "Вернитесь на сайт и запросите "
+                "новую ссылку для подключения Telegram."
+            )
+
+    elif command in ('/start', '/help'):
+        sendtg(cid, BOT_HELP)
+
+    elif command == '/check':
+        fields = arg.split('||', 1)
+
+        if len(fields) == 2 and all(
+            x.strip() for x in fields
+        ):
+            sendtg(cid, bot_report(*fields))
+        else:
+            sendtg(cid, BOT_CHECK)
+
+    elif command == '/demo':
+        sendtg(cid, BOT_DEMO)
+
+    elif command == '/site':
+        sendtg(
+            cid,
+            "AI Resume Doctor\n\n"
+            "Наш сайт поможет вам проверить резюме, "
+            "подготовить сопроводительное письмо "
+            "и потренироваться перед собеседованием.\n\n"
+            f"{url}"
+        )
+
+    else:
+        sendtg(
+            cid,
+            "Чем могу помочь?\n\n"
+            "• /start — знакомство с сервисом\n"
+            "• /demo — пример анализа\n"
+            "• /check — проверить резюме\n"
+            "• /site — открыть сайт\n"
+            "• /help — помощь\n\n"
+            "Выберите подходящую команду."
+        )
+
+    return {'ok': True}
 @app.post('/api/report/send')
 def deliver(data:Report,req:Request):
     k,s=session(req);dest=s.get('destination');channel=s.get('channel')
